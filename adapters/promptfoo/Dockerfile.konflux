@@ -54,6 +54,8 @@ COPY main.py .
 
 RUN chown -R 1001:0 /app && chmod -R g+w /app
 
+RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+
 ENV PYTHONUNBUFFERED=1 \
     EVALHUB_MODE=k8s \
     PROMPTFOO_DISABLE_TELEMETRY=1
