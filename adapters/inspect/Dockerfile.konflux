@@ -25,6 +25,9 @@ WORKDIR /app
 # prefetched wheels are used instead via --no-index (see the file header).
 COPY requirements-rhoai.txt .
 RUN pip install --no-cache-dir -r requirements-rhoai.txt
+# Match the community image's AgentDojo and ACP runtime dependency checks.
+RUN python3 -c "from pydantic import EmailStr, TypeAdapter; from inspect_evals.agentdojo import agentdojo; from inspect_evals.agentdojo.task_suites.travel.environment import TravelDeepDiff; from inspect_evals.agentdojo.task_suites.workspace.environment import WorkspaceDeepDiff; TypeAdapter(EmailStr); TravelDeepDiff({}, {}); WorkspaceDeepDiff({}, {})"
+RUN python3 -c "from inspect_ai.agent._acp.server import acp_server"
 
 # uv is build tooling inherited from the base image, not a runtime dependency.
 RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
