@@ -1,0 +1,52 @@
+# CLEAR adapter container for eval-hub (downstream Konflux build)
+#
+# AIPCC base: the channel's wheels link against runtime libraries only the AIPCC
+# base image ships — numpy/scipy need libopenblasp.so.0 — so installing
+# requirements.aipcc.lock on a plain ubi9/python-312 base succeeds and then fails
+# on `import pandas`. The channel is cpu-torch2.13-el9.8, the index named in
+# adapters/clear/aipcc.yaml and embedded in the lock. The digest below is what
+# Renovate keeps updated.
+#
+# requirements.aipcc.lock is the channel resolution generated upstream by
+# `make deps ADAPTERS=clear` (docs/dependencies.md): every wheel, hashes for all
+# four architectures, installed with --require-hashes so a non-hermetic build
+# verifies what it installs. Under a hermetic Konflux build, Hermeto's prefetched
+# wheels are used instead via the local index.
+ARG BASE_IMAGE=quay.io/aipcc/base-images/cpu-torch2.13-el9.8:1795577748@sha256:1c3232a8c4074d8f562207a3790204e185838a103aa8efdb74d5b9800fc907dd
+FROM ${BASE_IMAGE}
+ARG BASE_IMAGE
+
+USER 0
+
+WORKDIR /app
+
+# --no-deps: the lock is already the complete closure, so the resolver must not
+# pick anything else. No build toolchain: the channel publishes wheels only.
+COPY requirements.aipcc.lock ./
+RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements.aipcc.lock
+
+# uv is build tooling inherited from the base image, not a runtime dependency.
+RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
+    test ! -e /opt/app-root/bin/uv && \
+    test ! -e /opt/app-root/bin/uvx
+
+COPY main.py .
+# Imported by main (RED_HAT_CLEAR_DASHBOARD_CSS, RED_HAT_DASHBOARD_JS_PATCHES); not fetched remotely.
+COPY themes ./themes
+
+ENV PYTHONUNBUFFERED=1 EVALHUB_MODE=k8s
+
+USER 1001
+
+ENTRYPOINT ["python", "main.py"]
+
+LABEL com.redhat.component="odh-eval-hub-ibm-clear-rhel9" \
+      name="rhoai/odh-eval-hub-ibm-clear-rhel9" \
+      description="IBM CLEAR framework adapter for eval-hub" \
+      summary="odh-eval-hub-ibm-clear" \
+      maintainer="['managed-open-data-hub@redhat.com']" \
+      io.openshift.expose-services="" \
+      io.k8s.display-name="odh-eval-hub-ibm-clear" \
+      io.k8s.description="IBM CLEAR framework adapter for eval-hub" \
+      com.redhat.license_terms="https://www.redhat.com/licenses/Red_Hat_Standard_EULA_20191108.pdf" \
+      com.redhat.aiplatform.image="${BASE_IMAGE}"
