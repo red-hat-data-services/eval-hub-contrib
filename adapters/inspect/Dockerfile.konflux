@@ -25,6 +25,9 @@ WORKDIR /app
 # prefetched wheels are used instead via --no-index (see the file header).
 COPY requirements-rhoai.txt .
 RUN pip install --no-cache-dir -r requirements-rhoai.txt
+# Match the community image's AgentDojo and ACP runtime dependency checks.
+RUN python3 -c "from pydantic import EmailStr, TypeAdapter; from inspect_evals.agentdojo import agentdojo; from inspect_evals.agentdojo.task_suites.travel.environment import TravelDeepDiff; from inspect_evals.agentdojo.task_suites.workspace.environment import WorkspaceDeepDiff; TypeAdapter(EmailStr); TravelDeepDiff({}, {}); WorkspaceDeepDiff({}, {})"
+RUN python3 -c "from inspect_ai.agent._acp.server import acp_server"
 
 # uv is build tooling inherited from the base image, not a runtime dependency.
 RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
@@ -40,8 +43,8 @@ RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
 #
 # Setting XDG_CACHE_HOME=/app/.cache makes the resolved path
 #   /app/.cache/inspect_evals/make_me_say/nltk_data
-# a fixed location inside the image layer. When the data is present at build
-# time, the RUN step below installs all three packages there, so
+# a symlink to /usr/local/share/nltk_data when data is bundled. The RUN step
+# below installs all three packages in that shared directory, so
 # ensure_nltk_resource() finds them immediately and makes zero network calls
 # at runtime.
 #
@@ -78,9 +81,11 @@ RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
 ENV XDG_CACHE_HOME=/app/.cache
 # Pin the inspect_evals cache root explicitly so the NLTK data path is
 # predictable regardless of the XDG_CACHE_HOME default and immune to
-# INSPECT_EVALS_CACHE_DIR overrides at runtime. The value here must match the
-# NLTK_DIR computed inside the RUN step below.
+# INSPECT_EVALS_CACHE_DIR overrides at runtime.
 ENV INSPECT_EVALS_CACHE_DIR=/app/.cache/inspect_evals
+# NLTK 3.10.4 rejects group- or world-writable data. Keep bundled data outside
+# /app, whose permissions support arbitrary UIDs.
+ENV NLTK_DATA=/usr/local/share/nltk_data
 # NLTK_AIRGAP=true  → never touch the network: copy nltk-data-airgap/ from the
 #                     build context if it holds data, otherwise skip NLTK
 #                     bundling with a warning (licensing: see above).
@@ -99,10 +104,8 @@ COPY nltk-data-airgap/ /tmp/nltk-data-airgap/
 RUN python3 - <<'PYEOF'
 import nltk, pathlib, sys, os, shutil
 
-# Derive the NLTK data path from INSPECT_EVALS_CACHE_DIR (set by the ENV
-# instruction above) so the build path always matches the runtime path that
-# ensure_nltk_resource() in makemesay/game.py resolves via user_cache_dir().
-NLTK_DIR = pathlib.Path(os.environ['INSPECT_EVALS_CACHE_DIR']) / 'make_me_say' / 'nltk_data'
+NLTK_DIR = pathlib.Path(os.environ['NLTK_DATA'])
+cache_path = pathlib.Path(os.environ['INSPECT_EVALS_CACHE_DIR']) / 'make_me_say' / 'nltk_data'
 NLTK_DIR.mkdir(parents=True, exist_ok=True)
 
 # Packages and their nltk.data.find() resource paths — exactly what
@@ -132,7 +135,7 @@ if airgap:
         print('WARNING: NLTK_AIRGAP=true but nltk-data-airgap/ holds no data.\n'
               'Skipping NLTK bundling; makemesay will need network access at\n'
               'first use, or the data mounted at '
-              f'{NLTK_DIR}.', file=sys.stderr)
+              f'{cache_path}.', file=sys.stderr)
         sys.exit(0)
     # Copy pre-downloaded data from the build context staging area.
     for item in real_items:
@@ -166,6 +169,13 @@ for subdir in ('corpora', 'tokenizers'):
             with zipfile.ZipFile(zp) as zf:
                 zf.extractall(zp.parent)
 
+# copytree/copy2 preserve staged modes. Normalize after copying/extraction
+# and before NLTK validates the resources.
+NLTK_DIR.chmod(0o755)
+for path in NLTK_DIR.rglob('*'):
+    if not path.is_symlink():
+        path.chmod(0o755 if path.is_dir() else 0o644)
+
 # Verify using NLTK's own finder with the directory resource path —
 # matching exactly what ensure_nltk_resource() checks at runtime.
 for pkg, resource in REQUIRED.items():
@@ -176,6 +186,9 @@ for pkg, resource in REQUIRED.items():
         print(f'FATAL: {pkg} not findable at {resource} in {NLTK_DIR}', file=sys.stderr)
         sys.exit(1)
 
+# MakeMeSay resolves this cache path before registering it with NLTK.
+cache_path.parent.mkdir(parents=True, exist_ok=True)
+cache_path.symlink_to(NLTK_DIR, target_is_directory=True)
 print(f'\nNLTK data bundled at {NLTK_DIR}')
 PYEOF
 
@@ -194,7 +207,8 @@ RUN mkdir -p /tmp/.inspect_cache && \
     chown -R 1001:0 /app && \
     chmod -R g+rwX /app && \
     chown -R 1001:0 /opt/app-root && \
-    chmod -R g+rwX /opt/app-root
+    chmod -R g+rwX /opt/app-root && \
+    chown -R 0:0 /usr/local/share/nltk_data
 
 # ── Runtime environment ───────────────────────────────────────────────────────
 ENV PYTHONUNBUFFERED=1
