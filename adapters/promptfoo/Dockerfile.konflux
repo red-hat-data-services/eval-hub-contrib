@@ -47,10 +47,16 @@ RUN . /cachi2/cachi2.env && \
 
 COPY main.py .
 
+# ubi9/nodejs-24 ships /usr/bin/node dynamically linked to libnode.so.* in
+# /usr/lib64; ubi9/python-312 does not include Node. Copy both so promptfoo can
+# start without microdnf in this stage.
 COPY --from=promptfoo-cli /usr/bin/node /usr/bin/node
+COPY --from=promptfoo-cli /usr/lib64/libnode.so* /usr/lib64/
 COPY --from=promptfoo-cli /opt/promptfoo-cli/node_modules /opt/promptfoo-cli/node_modules
 
 ENV PATH="/opt/promptfoo-cli/node_modules/.bin:${PATH}"
+
+RUN node --version && promptfoo --version
 
 RUN chown -R 1001:0 /app /opt/promptfoo-cli && chmod -R g+w /app /opt/promptfoo-cli
 
