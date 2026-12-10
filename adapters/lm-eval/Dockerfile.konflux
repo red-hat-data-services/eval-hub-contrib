@@ -1,0 +1,72 @@
+# LM Evaluation Harness adapter container for eval-hub (downstream Konflux build)
+#
+# AIPCC base: the channel's wheels link against runtime libraries only the AIPCC
+# base image ships (numpy/scipy need libopenblasp.so.0, which a plain
+# ubi9/python-312 base does not carry). The adapter itself needs no torch — it
+# drives the Harness against an OpenAI-compatible endpoint — but it installs the
+# same curated channel, cpu-torch2.13-el9.8, which is the index named in
+# adapters/lm-eval/aipcc.yaml and embedded in the lock. The digest below is what
+# Renovate keeps updated.
+#
+# requirements.aipcc.lock is the channel resolution generated upstream by
+# `make deps ADAPTERS=lm-eval` (docs/dependencies.md): every wheel, hashes for all
+# four architectures, installed with --require-hashes so a non-hermetic build
+# verifies what it installs. Under a hermetic Konflux build, Hermeto's prefetched
+# wheels are used instead via the local index.
+ARG BASE_IMAGE=quay.io/aipcc/base-images/cpu-torch2.13-el9.8:1795577748@sha256:1c3232a8c4074d8f562207a3790204e185838a103aa8efdb74d5b9800fc907dd
+FROM ${BASE_IMAGE}
+ARG BASE_IMAGE
+
+USER 0
+
+WORKDIR /app
+
+# --no-deps: the lock is already the complete closure, so the resolver must not
+# pick anything else. No build toolchain: the channel publishes wheels only.
+COPY requirements.aipcc.lock ./
+RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements.aipcc.lock
+
+# uv is build tooling inherited from the base image, not a runtime dependency.
+RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
+    test ! -e /opt/app-root/bin/uv && \
+    test ! -e /opt/app-root/bin/uvx
+
+# Apply the reviewed task fixes to the exact pinned Harness used by its CLI.
+COPY scripts/apply_harness_fixes.py /tmp/apply_harness_fixes.py
+RUN python /tmp/apply_harness_fixes.py && rm /tmp/apply_harness_fixes.py
+
+# Copy adapter implementation
+COPY main.py _tasks.py _benchmarks.py _execution.py _results.py ./
+
+# /tmp/.cache must be writable by the arbitrary non-root UID OpenShift assigns
+# (group 0): HF_HOME and HF_DATASETS_CACHE live under it.
+RUN mkdir -p /tmp/.cache/huggingface && \
+    chown -R 1001:0 /tmp/.cache && \
+    chmod -R g+rwX /tmp/.cache && \
+    chown -R 1001:0 /app && \
+    chmod -R g+rwX /app && \
+    chown -R 1001:0 /opt/app-root && \
+    chmod -R g+rwX /opt/app-root
+
+ENV PYTHONUNBUFFERED=1
+ENV EVALHUB_MODE=k8s
+ENV HOME=/tmp
+# HuggingFace datasets cache — override via hf_datasets_cache parameter
+ENV HF_HOME=/tmp/.cache/huggingface
+ENV HF_DATASETS_CACHE=/tmp/.cache/huggingface/datasets
+ENV TOKENIZERS_PARALLELISM=false
+
+USER 1001
+
+ENTRYPOINT ["python", "main.py"]
+
+LABEL com.redhat.component="odh-eval-hub-lm-eval-rhel9" \
+      name="rhoai/odh-eval-hub-lm-eval-rhel9" \
+      description="LM Evaluation Harness framework adapter for eval-hub" \
+      summary="odh-eval-hub-lm-eval" \
+      maintainer="['managed-open-data-hub@redhat.com']" \
+      io.openshift.expose-services="" \
+      io.k8s.display-name="odh-eval-hub-lm-eval" \
+      io.k8s.description="LM Evaluation Harness framework adapter for eval-hub" \
+      com.redhat.license_terms="https://www.redhat.com/licenses/Red_Hat_Standard_EULA_20191108.pdf" \
+      com.redhat.aiplatform.image="${BASE_IMAGE}"
