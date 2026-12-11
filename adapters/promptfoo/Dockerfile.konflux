@@ -14,7 +14,8 @@ FROM ${NODEJS_IMAGE} AS promptfoo-cli
 WORKDIR /opt/promptfoo-cli
 USER 0
 
-COPY prefetch-input/promptfoo-cli/package.json prefetch-input/promptfoo-cli/package-lock.json ./
+# Hermeto writes .npmrc beside the lockfile under prefetch-input/promptfoo-cli/.
+COPY prefetch-input/promptfoo-cli/ ./
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     NODE_ENV=production
@@ -22,7 +23,8 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
 # Strip unused native/tooling binaries that fail check-payload (static esbuild,
 # OpenAI Codex musl binaries, Playwright cache, Claude agent SDK). EvalHub only
 # needs the promptfoo CLI for eval/redteam.
-RUN npm ci --offline --omit=dev && \
+RUN . /cachi2/cachi2.env && \
+    npm ci --offline --omit=dev && \
     npm cache clean --force && \
     rm -rf \
         /root/.cache/ms-playwright \
