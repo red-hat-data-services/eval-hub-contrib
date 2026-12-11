@@ -9,6 +9,8 @@
 # hermetic install paths, digest-pinned bases when set below, and the LABEL block.
 
 ARG NODEJS_IMAGE=registry.redhat.io/ubi9/nodejs-24:9.8
+ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.8
+
 FROM ${NODEJS_IMAGE} AS promptfoo-cli
 
 WORKDIR /opt/promptfoo-cli
@@ -34,7 +36,6 @@ RUN . /cachi2/cachi2.env && \
         node_modules/promptfoo/node_modules/@openai/codex-security \
         node_modules/promptfoo/node_modules/@anthropic-ai/claude-agent-sdk-linux-*
 
-ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.8
 FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 
