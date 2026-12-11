@@ -339,7 +339,19 @@ make push-ruler REGISTRY=quay.io/your-org VERSION=v1.0.0
 make push-nemo-guardrails REGISTRY=quay.io/your-org VERSION=v1.0.0
 make push-promptfoo REGISTRY=quay.io/your-org VERSION=v1.0.0
 make push-pyrit REGISTRY=quay.io/your-org VERSION=v1.0.0
+
+# Regenerate or verify dependency locks for converted adapters
+make deps
+make deps ADAPTERS=clear
+make deps-verify
+make deps-report
 ```
+
+Converted adapters (`adapters/<name>/aipcc.yaml`) install from generated locks, so the
+community image and the RHOAI image are two resolutions of one declaration instead of two
+hand-maintained dependency sets. `clear` and `lm-eval` are converted; both install from a
+PyPI lock and a channel lock, and lm-eval pins the harness release the channel serves so the
+two tiers run the same version. See [docs/dependencies.md](docs/dependencies.md).
 
 ## Publishing a Versioned Framework Image
 
