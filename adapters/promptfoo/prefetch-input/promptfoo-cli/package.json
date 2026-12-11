@@ -1,0 +1,8 @@
+{
+  "name": "promptfoo-cli-prefetch",
+  "private": true,
+  "description": "Hermeto prefetch root for the global promptfoo CLI (Konflux hermetic build)",
+  "dependencies": {
+    "promptfoo": "0.123.1"
+  }
+}

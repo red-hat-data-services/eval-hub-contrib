@@ -1,59 +1,69 @@
-# promptfoo adapter image — Konflux/RHOAI build (digest-pinned).
+# promptfoo adapter image — Konflux/RHOAI hermetic build.
 #
-# Uses ubi-minimal so we can enable the nodejs:24 AppStream module. The
-# ubi9/python-* images already enable nodejs:22, and switching streams fails
-# with "It is not possible to switch enabled streams of a module".
+# Multi-arch hermetic builds cannot reach cdn-ubi.redhat.com or the npm registry
+# during RUN. Node.js 24 and the promptfoo CLI are installed offline in a
+# ubi9/nodejs-24 stage (npm prefetched via Hermeto). Python deps install from
+# Cachi2 wheels on ubi9/python-312 (no microdnf in this Dockerfile).
 #
-# Keep the build body in sync with Containerfile; the intentional deltas are
-# the digest-pinned BASE_IMAGE default (RHOAI 9.8 / PQC channel) and the
-# component LABEL block below.
+# Keep behavioral parity with Containerfile; intentional Konflux deltas are the
+# hermetic install paths, digest-pinned bases when set below, and the LABEL block.
 
-ARG BASE_IMAGE=registry.redhat.io/ubi9/ubi-minimal-pqc:9.8@sha256:d638f3b49b79575329aacdae2739f954effe2467c12147711e73445c4fc97819
+ARG NODEJS_IMAGE=registry.redhat.io/ubi9/nodejs-24:9.8
+ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.8
+
+FROM ${NODEJS_IMAGE} AS promptfoo-cli
+
+WORKDIR /opt/promptfoo-cli
+USER 0
+
+# Hermeto writes .npmrc beside the lockfile under prefetch-input/promptfoo-cli/.
+COPY prefetch-input/promptfoo-cli/ ./
+
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    NODE_ENV=production
+
+# Strip unused native/tooling binaries that fail check-payload (static esbuild,
+# OpenAI Codex musl binaries, Playwright cache, Claude agent SDK). EvalHub only
+# needs the promptfoo CLI for eval/redteam.
+RUN . /cachi2/cachi2.env && \
+    npm ci --offline --omit=dev && \
+    npm cache clean --force && \
+    rm -rf \
+        /root/.cache/ms-playwright \
+        node_modules/promptfoo/node_modules/@esbuild \
+        node_modules/promptfoo/node_modules/esbuild \
+        node_modules/promptfoo/node_modules/@openai/codex-linux-* \
+        node_modules/promptfoo/node_modules/@openai/codex-security \
+        node_modules/promptfoo/node_modules/@anthropic-ai/claude-agent-sdk-linux-*
+
 FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 
-# Keep in sync with main.py PROMPTFOO_VERSION.
-ARG PROMPTFOO_VERSION=0.123.1
-
+USER 0
 WORKDIR /app
 
-USER 0
-
-# Strip unused native/tooling binaries that fail check-payload (static
-# esbuild, OpenAI Codex musl binaries, Playwright cache, Claude agent
-# SDK). EvalHub only needs the promptfoo CLI for eval/redteam; these
-# transitive packages are not invoked by adapters/promptfoo/main.py.
-#
-# PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 stops Chromium/ffmpeg from being
-# fetched during npm install. Also rm both /root and common cache
-# paths in case a prior layer or postinstall still wrote them.
-RUN microdnf -y module enable nodejs:24 \
-    && microdnf -y install \
-        nodejs \
-        python3.12 \
-        python3.12-pip \
-        shadow-utils \
-    && microdnf clean all \
-    && ln -sf /usr/bin/python3.12 /usr/bin/python \
-    && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g "promptfoo@${PROMPTFOO_VERSION}" \
-    && npm cache clean --force \
-    && rm -rf \
-        /root/.cache/ms-playwright \
-        /opt/app-root/src/.cache/ms-playwright \
-        /usr/local/lib/node_modules/promptfoo/node_modules/@esbuild \
-        /usr/local/lib/node_modules/promptfoo/node_modules/esbuild \
-        /usr/local/lib/node_modules/promptfoo/node_modules/@openai/codex-linux-* \
-        /usr/local/lib/node_modules/promptfoo/node_modules/@openai/codex-security \
-        /usr/local/lib/node_modules/promptfoo/node_modules/@anthropic-ai/claude-agent-sdk-linux-* \
-    && useradd -u 1001 -g 0 -M -d /app -s /sbin/nologin default
-
-COPY requirements.txt .
-RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY requirements-rhoai.txt .
+RUN . /cachi2/cachi2.env && \
+    pip install --no-cache-dir --no-index \
+        --find-links "${PIP_FIND_LINKS}" \
+        -r requirements-rhoai.txt
 
 COPY main.py .
 
-RUN chown -R 1001:0 /app && chmod -R g+w /app
+# ubi9/nodejs-24 ships /usr/bin/node dynamically linked to libnode.so.* in
+# /usr/lib64; ubi9/python-312 does not include Node. Copy both so promptfoo can
+# start without microdnf in this stage.
+COPY --from=promptfoo-cli /usr/bin/node /usr/bin/node
+COPY --from=promptfoo-cli /usr/lib64/libnode.so* /usr/lib64/
+COPY --from=promptfoo-cli /opt/promptfoo-cli/node_modules /opt/promptfoo-cli/node_modules
 
+ENV PATH="/opt/promptfoo-cli/node_modules/.bin:${PATH}"
+
+RUN node --version && promptfoo --version
+
+RUN chown -R 1001:0 /app /opt/promptfoo-cli && chmod -R g+w /app /opt/promptfoo-cli
+
+# crypto-policies-scripts is already on ubi9/python-312; this image has dnf, not microdnf.
 RUN update-crypto-policies --set DEFAULT:PQ --no-reload
 
 ENV PYTHONUNBUFFERED=1 \
