@@ -60,6 +60,8 @@ RUN node --version && promptfoo --version
 
 RUN chown -R 1001:0 /app /opt/promptfoo-cli && chmod -R g+w /app /opt/promptfoo-cli
 
+RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+
 ENV PYTHONUNBUFFERED=1 \
     EVALHUB_MODE=k8s \
     PROMPTFOO_DISABLE_TELEMETRY=1
@@ -73,6 +75,7 @@ LABEL com.redhat.component="odh-eval-hub-promptfoo-rhel9" \
       description="promptfoo framework adapter for eval-hub" \
       summary="odh-eval-hub-promptfoo" \
       maintainer="['managed-open-data-hub@redhat.com']" \
+      io.openshift.expose-services="" \
       io.k8s.display-name="odh-eval-hub-promptfoo" \
       io.k8s.description="promptfoo framework adapter for eval-hub" \
       com.redhat.license_terms="https://www.redhat.com/licenses/Red_Hat_Standard_EULA_20191108.pdf" \
