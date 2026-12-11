@@ -50,10 +50,6 @@ spec:
       {
         "type": "npm",
         "path": "adapters/promptfoo/prefetch-input/promptfoo-cli"
-      },
-      {
-        "type": "rpm",
-        "path": "adapters/promptfoo"
       }
       ]
   - name: rhoai-version
