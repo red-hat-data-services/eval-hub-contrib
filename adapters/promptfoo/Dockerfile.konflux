@@ -62,7 +62,10 @@ RUN node --version && promptfoo --version
 
 RUN chown -R 1001:0 /app /opt/promptfoo-cli && chmod -R g+w /app /opt/promptfoo-cli
 
-RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+RUN . /cachi2/cachi2.env && \
+    microdnf install -y crypto-policies-scripts && \
+    update-crypto-policies --set DEFAULT:PQ --no-reload && \
+    microdnf clean all
 
 ENV PYTHONUNBUFFERED=1 \
     EVALHUB_MODE=k8s \

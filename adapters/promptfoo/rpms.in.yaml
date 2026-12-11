@@ -1,0 +1,12 @@
+packages:
+  - crypto-policies-scripts
+contentOrigin:
+  repofiles:
+    - ./ubi.repo
+arches:
+  - x86_64
+  - aarch64
+context:
+  containerfile:
+    file: Dockerfile.konflux
+    stageNum: 2
