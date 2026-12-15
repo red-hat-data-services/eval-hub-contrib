@@ -68,6 +68,8 @@ RUN chown -R 1001:0 /app /opt/promptfoo-cli && chmod -R g+w /app /opt/promptfoo-
 # crypto-policies-scripts is already on ubi9/python-312; this image has dnf, not microdnf.
 RUN update-crypto-policies --set DEFAULT:PQ --no-reload
 
+RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+
 ENV PYTHONUNBUFFERED=1 \
     EVALHUB_MODE=k8s
 
