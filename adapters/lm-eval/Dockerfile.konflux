@@ -48,6 +48,11 @@ RUN mkdir -p /tmp/.cache/huggingface && \
     chown -R 1001:0 /opt/app-root && \
     chmod -R g+rwX /opt/app-root
 
+# Enforce the DEFAULT:PQ crypto policy explicitly (RHAI-22559): the AIPCC EL9
+# base ships crypto-policies-scripts, but the onboarding check requires the
+# instruction in the runtime stage even when the base inherits the policy.
+RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+
 ENV PYTHONUNBUFFERED=1
 ENV EVALHUB_MODE=k8s
 ENV HOME=/tmp
