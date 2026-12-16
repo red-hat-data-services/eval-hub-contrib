@@ -9,7 +9,7 @@
 # hermetic install paths, digest-pinned bases when set below, and the LABEL block.
 
 ARG NODEJS_IMAGE=registry.redhat.io/ubi9/nodejs-24:9.8
-ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.8
+ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.9@sha256:dce267d27032edabc2c78689933c4687a6a0d884a470705e9c8d2ef4650059c5
 
 FROM ${NODEJS_IMAGE} AS promptfoo-cli
 
