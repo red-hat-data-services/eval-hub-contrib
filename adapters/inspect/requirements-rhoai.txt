@@ -1,9 +1,12 @@
-# RHOAI production lock for Python 3.12 / Linux.
+# RHOAI production lock for Python 3.12 / Linux (x86_64, aarch64, ppc64le, s390x).
 # Registry packages resolve from the cpu-torch2.13-el9.8 production channel,
 # matching Dockerfile.konflux. Existing versions are retained, including the
 # inspect-evals[math,bfcl,agentdojo] and eval-hub-sdk[adapter] dependency closures.
-# Hashes were refreshed against this channel with uv pip compile.
-# The two pinned, hash-verified Git source archives are retained unchanged.
+# Regenerated from requirements.txt with uv pip compile, one pass per platform;
+# hashes are the union of the four platform resolutions.
+# The unused source archives (gsma-labs evals, instruction_following_eval) no
+# longer resolve in: they were dropped from requirements.txt upstream (#269, #279)
+# and their direct-URL purls are what the image SBOM policy rejects.
 # Hermeto supports exactly one index. Do not add a PyPI or -test fallback.
 --index-url https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 
@@ -49,7 +52,6 @@ annotated-doc==0.0.5 \
     --hash=sha256:6060b21cc31c7caecc01f9b833fe49d81294c14e1fcc80362546126939167155
     # via
     #   fastapi
-    #   typer
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 annotated-types==0.8.0 \
     --hash=sha256:20c363a73ef38607a829a6697a8d43dfb355b71bdd2d3f2fe03e0a4f5c53b7be
@@ -118,7 +120,8 @@ cachebox==6.2.11 \
     --hash=sha256:2226aa8c840ab1c37614bf6f76361b157b9476a53ed4fe5c410ebc73081b8245 \
     --hash=sha256:36237572194cba21a13de1c0fdb40a2fc8a8f8b04b8ddd979da8fc83972f6c10 \
     --hash=sha256:bcdf7585587682587cded7d109b7028c65cc5966d66089aadcc59ad7164b0f7a
-    # via deepdiff
+    # via
+    #   deepdiff
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 certifi==2026.10.23 \
     --hash=sha256:80cb263324c8d8cb1f4b3242205e0aaba63a4f61b2023cec54983608f1a2f3bb
@@ -170,7 +173,6 @@ cryptography==50.0.2 \
 datasets==5.1.0 \
     --hash=sha256:d434a1e57a0698114a3d39299d085943d0c376868e4a8558f76f89822a538475
     # via
-    #   evals
     #   inspect-evals
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 debugpy==1.8.22 \
@@ -183,7 +185,8 @@ debugpy==1.8.22 \
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 deepdiff==9.2.1 \
     --hash=sha256:1eeaa171fec25148a3dfb640938dd69ec11dcf6ce59d1be2c6195cf92dde64c7
-    # via inspect-evals
+    # via
+    #   inspect-evals
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 defusedxml==0.7.1 \
     --hash=sha256:f0df5a6bb3f3bc85596668ed85141d72b65bde258167f1bdb693cac929691fc0
@@ -203,7 +206,8 @@ distro==1.9.0 \
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 dnspython==2.9.2 \
     --hash=sha256:cd4a8fa8aed4e43855dced081a7e7caf08ae57daf75e561ec99f1112d8603bc2
-    # via email-validator
+    # via
+    #   email-validator
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 docstring-parser==0.18.0 \
     --hash=sha256:670b98f396abd42e66b2c76f5920ead3a09350476a00cde57ae97b86c84bb220
@@ -221,15 +225,14 @@ duckdb==1.5.6 \
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 email-validator==2.4.0 \
     --hash=sha256:a970d2d25a61818f85bd036fa1401b88217a307c443c6b8ea71a390d14785f9c
-    # via pydantic
+    # via
+    #   pydantic
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 eval-hub-sdk==1.0.7 \
     --hash=sha256:ffafdbeaf1c3eb4418e50a2467525f816bac46860b90c804347879bef86ad7a6
-    # via -r requirements.txt
+    # via
+    #   -r requirements.txt
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-evals @ https://github.com/gsma-labs/evals/archive/708f1c5498793536824eae9919ae003f13c910ea.tar.gz \
-    --hash=sha256:644ec6f7eb32706a591d972321461e0e761b1e5b4f65120738383060d3c0ca5c
-    # via -r requirements.txt — git dep pinned to full commit sha, consumed as a hashable GitHub archive URL
 fastapi==0.143.0 \
     --hash=sha256:64030fe4b6d6e9db06fce1bd9866861f42933ee7684a517b85a3fc210ed17970
     # via
@@ -351,11 +354,6 @@ ijson==3.5.1 \
     #   inspect-ai
     #   inspect-scout
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-immutabledict==4.3.1 \
-    --hash=sha256:e73e4955fd3a12f07afddc16545f7f71c1295db3422fabda82e3bdc2be9c1248
-    # via
-    #   instruction-following-eval
-    # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 importlib-metadata==9.0.1 \
     --hash=sha256:d7e9f0febcff74e3f9000abe34d51ad4c59c70907989a1a09fc6af313e8b902d
     # via
@@ -366,7 +364,6 @@ inspect-ai==0.3.278 \
     --hash=sha256:b83ee5500c313bb80b406d42c6dbceb39d6c624e42c7727f05559a7a373557bd
     # via
     #   -r requirements.txt
-    #   evals
     #   inspect-evals
     #   inspect-petri
     #   inspect-scout
@@ -375,7 +372,8 @@ inspect-ai==0.3.278 \
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 inspect-evals==0.26.0 \
     --hash=sha256:6d2e96b8008152e1926c2155ad1779dd1b61adb0bf99e758d5fb3dba378fcc3a
-    # via -r requirements.txt
+    # via
+    #   -r requirements.txt
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 inspect-petri==3.1.1 \
     --hash=sha256:3dff72a00ee431f83ccc8163a3dcab7e34739aee66180a58e6d0f0e025677956
@@ -393,13 +391,9 @@ inspect-swe==0.2.71 \
     # via
     #   inspect-scout
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-instruction-following-eval @ https://github.com/josejg/instruction_following_eval/archive/0c495b2f95155e8b10acb919ae283bfb4d5be6e2.tar.gz \
-    --hash=sha256:ce25f3bd2c29cefea147096f2520494f47e59220107b262cc0f54907499cc9df
-    # via -r requirements.txt — git dep pinned to full commit sha, consumed as a hashable GitHub archive URL
 jinja2==3.1.6 \
     --hash=sha256:f3610ab9c1e7c93cb3b1ee55afb34bc4cf3115954444b2b1bd8846d5d08ea9f1
     # via
-    #   evals
     #   inspect-evals
     #   inspect-scout
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
@@ -461,11 +455,6 @@ jsonschema-specifications==2025.9.1 \
     --hash=sha256:b7e8d9e31ac4eb1d0534fc8f53ea4688bee48820dfc9d07b7ad71ef0c274cfae
     # via
     #   jsonschema
-    # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-langdetect==1.0.9 \
-    --hash=sha256:5f80a0ce17763773b56cb088150331799d860b7b2a7ec54984c223e0b846a6cd
-    # via
-    #   instruction-following-eval
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 libcst==1.9.0 \
     --hash=sha256:3c40dd8731023f33d9609eba2f34a5b40b61b610512f35fcff70f7b76df48ce8 \
@@ -551,7 +540,6 @@ nltk==3.10.4 \
     --hash=sha256:2b01e240bce14c2404ff4d4efab1e9442e95ea5ed392750342b35f034169827b
     # via
     #   -r requirements.txt
-    #   instruction-following-eval
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 numpy==2.5.3 \
     --hash=sha256:621e7c057b287c33e1de4987d69ff3754715174d34b2810a2281f2c75094df3e \
@@ -560,11 +548,9 @@ numpy==2.5.3 \
     --hash=sha256:94e128003adedab7dceb9268763936985ef55963a37f4dbb9e6574e83bf5aa2a
     # via
     #   datasets
-    #   evals
     #   inspect-ai
     #   inspect-evals
     #   pandas
-    #   scipy
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 olot==1.2.1 \
     --hash=sha256:efec7cbd51122a334a167a13314540c0ba389033a4e4b2dccd517678739d7c8f
@@ -626,7 +612,8 @@ oras==0.2.43 \
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 orderly-set==5.5.0 \
     --hash=sha256:103b4868a92b7a86c91ae9b9766398c8245a0de1fd9c08ef20db29be2d728c16
-    # via deepdiff
+    # via
+    #   deepdiff
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 packaging==26.3 \
     --hash=sha256:4351cc62d6fddd97665746370cd5d662b3ecf6b18de686db4d704acbedda7a15
@@ -642,7 +629,6 @@ pandas==3.0.6 \
     # via
     #   datasets
     #   inspect-scout
-    #   instruction-following-eval
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 pathlib-abc==0.5.2 \
     --hash=sha256:77eb228a7b9b050ad948f6bf601f3350c5bebab0b63565353d6081dd97a494ec
@@ -656,9 +642,13 @@ petri-bloom==0.2.6 \
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 pillow==12.3.0 \
     --hash=sha256:1a0a9514845420416a5639546ec99f12047e71608aa97a91f89546327bed17ef \
+    --hash=sha256:5eac6ae1d98c264726bca4bbd7d77adb8e47ab544151017c2d4d60f8e7672a95 \
     --hash=sha256:92abc4f847f9f2f6fccd2f19567589ce8c7200b3f4751d1e1d66f21287086e1b \
     --hash=sha256:ac494d6d751d8e14603d1b7529c74e6ab924718e9acb6d03bdf18ce419ceb717 \
-    --hash=sha256:c945f479bc2de2c2329bd78e6ee8b730843f8148f1534f791e5990d7b3f1e308
+    --hash=sha256:bac1562cf630a1536c820f15032b7db631a2932bfbc8858bc7767ccbb8c3a7b1 \
+    --hash=sha256:c683875df24fbaca831f6476b70b055bbc56416f09c069f7156adf3480bb15a6 \
+    --hash=sha256:c945f479bc2de2c2329bd78e6ee8b730843f8148f1534f791e5990d7b3f1e308 \
+    --hash=sha256:d2bd9eeb6c55e794096ff08b1a8f0d41e989c2a095b43107b7bd72fce076b75f
     # via
     #   inspect-evals
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
@@ -731,7 +721,6 @@ pydantic==2.14.0 \
     #   agent-client-protocol
     #   anthropic
     #   eval-hub-sdk
-    #   evals
     #   fastapi
     #   google-genai
     #   inspect-ai
@@ -773,7 +762,6 @@ python-dateutil==2.9.0.post0 \
 python-dotenv==1.2.4 \
     --hash=sha256:9aced3d11822fc2dbb9db1bffc1decd0564c838f3dff136992e1aa883baf9561
     # via
-    #   evals
     #   inspect-ai
     #   inspect-scout
     #   petri-bloom
@@ -812,7 +800,6 @@ regex==2026.9.29 \
 requests==2.34.2 \
     --hash=sha256:9cda5eb390499b4264a44d85e3287e9e0632c7c1d7edfb8cd26b0d0379de4ba2
     # via
-    #   evals
     #   google-auth
     #   google-genai
     #   inspect-evals
@@ -826,7 +813,6 @@ rich==15.0.0 \
     #   inspect-scout
     #   petri-bloom
     #   textual
-    #   typer
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 rpds-py==2026.9.1 \
     --hash=sha256:5b831dd8841a3fbe043267d3e39e36f000383a8a3389361c5b7fc998bd00e231 \
@@ -852,14 +838,6 @@ s3transfer==0.19.3 \
     # via
     #   boto3
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-scipy==1.18.1 \
-    --hash=sha256:0d8ef153fa2dfd25e915fa6e991931b5fadc59eafab92458f1a42ca5147aaf19 \
-    --hash=sha256:0da83e565abc4f646d0ab0233fae89872e7779e3dc7d4d86638d1388e5b501d2 \
-    --hash=sha256:d4d25358ea73490298ffe1a70a7b136a36c1c25d5e70fba67e8264ea9d0209c2 \
-    --hash=sha256:eeb51be546f480348d7712866cce8eb02a0006187c32f0a1ae2028f11700d7a9
-    # via
-    #   evals
-    # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 semver==3.1.0 \
     --hash=sha256:9de01d60893f56d530877478bb32640955727badfc726a8470e9687414bbca40
     # via
@@ -869,11 +847,6 @@ send2trash==2.1.0 \
     --hash=sha256:250925f27ec55434cca6ea36391cd65eaec8d275b1b6d3512961475b7e7fbc29
     # via
     #   inspect-scout
-    # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-shellingham==1.5.4 \
-    --hash=sha256:0e2366f8b5acbbe47a4bb23cfd4e6d23f83c8bbd1b2ae840b87854d95916943d
-    # via
-    #   typer
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 shortuuid==1.0.13 \
     --hash=sha256:0fd178b2e0681494b1d6c75f7ef33a8b74cb458b0696c31c446399944bbf3857
@@ -885,7 +858,6 @@ shortuuid==1.0.13 \
 six==1.17.0 \
     --hash=sha256:d0fea194c3813bd785de9ec350864656a5566f5be278f314794963f831649051
     # via
-    #   langdetect
     #   python-dateutil
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 sniffio==1.3.1 \
@@ -943,7 +915,6 @@ tiktoken==0.14.0 \
 toml==0.10.2 \
     --hash=sha256:964ede40ad481eb96b827ccb1ba490694a586132145c2ade72cf54c781024954
     # via
-    #   evals
     #   inspect-evals
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 tqdm==4.70.1 \
@@ -958,11 +929,6 @@ truststore==0.10.4 \
     # via
     #   httpcore2
     #   httpx2
-    # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
-typer==0.27.3 \
-    --hash=sha256:5f8506bc89543e92516090bf9fda2fa1cf62da7a0c8ef4e1a72f910e81a68370
-    # via
-    #   instruction-following-eval
     # from https://packages.redhat.com/api/pypi/public-rhai/cpu-torch2.13-el9.8/simple/
 typing-extensions==4.16.0 \
     --hash=sha256:cb0d89f2664e5ae94b951d7e2e51d22607d5c78d2867763243f13e2b7c5f3a54
