@@ -469,8 +469,10 @@ pip-audit -r /tmp/inspect-pins.txt --no-deps --disable-pip
 
 The repository's Trivy filesystem scan only sees versions that are pinned, which
 is why the pins matter: with open-ended `>=` ranges it cannot see what actually
-lands in the image. `evals` is not on PyPI and cannot be audited by name; its
-Git URL is pinned to a specific upstream commit in `requirements.txt`.
+lands in the image. The two former Git-archive dependencies (`evals` from
+gsma-labs and `instruction_following_eval`) are gone: neither is published on
+any index we build against, and their direct-URL purls are what the image
+SBOM's allowed-package-sources policy rejects.
 
 This image pins `nltk` 3.10.4 to pick up the fix for GHSA-8mgp-746c-j5xp
 (CVE-2026-81726), reported against 3.10.3. It affects nltk's parser and perceptron
