@@ -12,7 +12,7 @@ metadata:
     pipelinesascode.tekton.dev/on-cel-expression: |-
       konflux_cluster == "stone-prod-p01"
       && (event == "pull_request" || event == "issue_comment")
-      && ("adapters/promptfoo/**".pathChanged() || ".tekton/odh-eval-hub-promptfoo-pull-request.yaml".pathChanged())
+      && (files.all.exists(p, ! p.matches('^\\.tekton/')) || ".tekton/odh-eval-hub-promptfoo-pull-request.yaml".pathChanged())
   labels:
     appstudio.openshift.io/application: rhoai-v3-7
     appstudio.openshift.io/component: odh-eval-hub-promptfoo-v3-7
@@ -59,8 +59,6 @@ spec:
       ]
   - name: rhoai-version
     value: "3.7.0"
-  - name: fips-check-blocking ## RHAI-136546: promptfoo/tsx requires npm esbuild (static); tracked exception pending
-    value: false
 
   - name: build-source-image
     value: true
