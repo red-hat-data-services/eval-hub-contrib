@@ -1,0 +1,79 @@
+# eval-hub post-processing adapter container for eval-hub (downstream Konflux build)
+#
+# AIPCC base: the channel's wheels link against runtime libraries only the AIPCC
+# base image ships — numpy/scipy need libopenblasp.so.0 and pyarrow needs
+# libthrift-0.24.0.so, neither of which a plain ubi9/python-312 base carries.
+# The adapter consumes evaluation results and writes artifacts, so it needs no
+# torch; it installs the same curated channel, cpu-torch2.13-el9.8, which is the
+# index named in adapters/evalhub-post-processor/aipcc.yaml and embedded in the
+# lock. The digest below is what Renovate keeps updated.
+#
+# requirements.aipcc.lock is the channel resolution generated upstream by
+# `make deps ADAPTERS=evalhub-post-processor` (docs/dependencies.md): every
+# wheel, hashes for all four architectures, installed with --require-hashes so
+# a non-hermetic build verifies what it installs. Under a hermetic Konflux
+# build, Hermeto's prefetched wheels are used instead via the local index.
+#
+# No dnf step: the AIPCC base ships git-core (installed by
+# base-images/utils/aipcc.sh), which the adapter shells out to at runtime for
+# git-sourced calibration data (post_processor/sources.py), so the build stays
+# hermetic.
+ARG BASE_IMAGE=quay.io/aipcc/base-images/cpu-torch2.13-el9.8:1795577748@sha256:1c3232a8c4074d8f562207a3790204e185838a103aa8efdb74d5b9800fc907dd
+FROM ${BASE_IMAGE}
+ARG BASE_IMAGE
+
+USER 0
+
+WORKDIR /app
+
+# --no-deps: the lock is already the complete closure, so the resolver must not
+# pick anything else. No build toolchain: the channel publishes wheels only.
+COPY requirements.aipcc.lock ./
+RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements.aipcc.lock
+
+# uv is build tooling inherited from the base image, not a runtime dependency.
+RUN /opt/app-root/bin/python -m pip uninstall -y uv && \
+    test ! -e /opt/app-root/bin/uv && \
+    test ! -e /opt/app-root/bin/uvx
+
+# Copy adapter implementation
+COPY main.py .
+COPY post_processor ./post_processor
+
+# /tmp must stay writable by the arbitrary non-root UID OpenShift assigns
+# (group 0): HOME and the numba cache (ppi-python) live under it.
+RUN mkdir -p /tmp/numba && \
+    chown -R 1001:0 /app && \
+    chmod -R g+rwX /app && \
+    chown -R 1001:0 /opt/app-root && \
+    chmod -R g+rwX /opt/app-root
+
+# Enforce the DEFAULT:PQ crypto policy explicitly: the AIPCC EL9 base ships
+# crypto-policies-scripts, but the onboarding check requires the instruction in
+# the runtime stage even when the base inherits the policy.
+RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV EVALHUB_MODE=k8s
+ENV HOME=/tmp
+# ppi-python runs on numba, which compiles at first use; keep its cache off
+# the read-only /app tree.
+ENV NUMBA_CACHE_DIR=/tmp/numba
+
+# Switch back to non-root user
+USER 1001
+
+# Run the adapter
+ENTRYPOINT ["python", "main.py"]
+
+LABEL com.redhat.component="odh-eval-hub-post-processor-rhel9" \
+      name="rhoai/odh-eval-hub-post-processor-rhel9" \
+      description="eval-hub post-processing adapter for evaluation results" \
+      summary="odh-eval-hub-post-processor" \
+      maintainer="['managed-open-data-hub@redhat.com']" \
+      io.openshift.expose-services="" \
+      io.k8s.display-name="odh-eval-hub-post-processor" \
+      io.k8s.description="eval-hub post-processing adapter for evaluation results" \
+      com.redhat.license_terms="https://www.redhat.com/licenses/Red_Hat_Standard_EULA_20191108.pdf" \
+      com.redhat.aiplatform.image="${BASE_IMAGE}"
