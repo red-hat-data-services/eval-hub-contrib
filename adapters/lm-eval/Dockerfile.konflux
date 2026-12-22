@@ -19,6 +19,11 @@ ARG BASE_IMAGE
 
 USER 0
 
+# Enforce the DEFAULT:PQ crypto policy explicitly (RHAI-22559): the AIPCC EL9
+# base ships crypto-policies-scripts, but the onboarding check requires the
+# instruction in the runtime stage even when the base inherits the policy.
+RUN update-crypto-policies --set DEFAULT:PQ --no-reload
+
 WORKDIR /app
 
 # --no-deps: the lock is already the complete closure, so the resolver must not
