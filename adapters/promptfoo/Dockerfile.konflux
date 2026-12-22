@@ -9,7 +9,23 @@
 # hermetic install paths, digest-pinned bases when set below, and the LABEL block.
 
 ARG NODEJS_IMAGE=registry.redhat.io/ubi9/nodejs-24:9.8
-ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.9@sha256:2555bda33c1cc13eeaa909bb4433909dd28d4ea6b9011775ac93a1c4784c0c4c
+ARG GO_IMAGE=registry.redhat.io/ubi9/go-toolset:1.24@sha256:6234f572204d672a0ee0686d748fbb9b7b05679368bf0d7a4446e13970e58060
+ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.9@sha256:8af138138d662b4a48329dcc7ea681390d0dad4b8b4e91beddcf89d089b552d8
+
+# check-payload rejects the statically linked esbuild binaries shipped by npm.
+# Build esbuild as a PIE with CGO enabled so the final executable is dynamically
+# linked, while keeping the Go dependency vendored for the hermetic build.
+FROM ${GO_IMAGE} AS esbuild-builder
+USER 0
+ENV GOEXPERIMENT=strictfipsruntime
+WORKDIR /src
+COPY third_party/esbuild/ ./
+RUN CGO_ENABLED=1 GOFLAGS=-mod=vendor go build \
+    -tags strictfipsruntime \
+    -buildmode=pie -trimpath \
+    -ldflags="-s -w -buildid=" \
+    -o /usr/local/bin/esbuild \
+    ./cmd/esbuild
 
 FROM ${NODEJS_IMAGE} AS promptfoo-cli
 
@@ -23,10 +39,13 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     NODE_ENV=production
 
 # Strip optional promptfoo natives EvalHub does not use (Codex, Claude agent SDK,
-# Playwright). Keep esbuild — tsx (promptfoo CLI) imports it at startup.
+# Playwright). Keep the esbuild packages because tsx imports them at startup, but
+# replace their static npm executables with the dynamically linked build above.
 RUN . /cachi2/cachi2.env && \
     npm ci --offline --omit=dev && \
     npm cache clean --force && \
+    ln -sf /usr/local/bin/esbuild node_modules/@esbuild/linux-*/bin/esbuild && \
+    ln -sf /usr/local/bin/esbuild node_modules/esbuild/bin/esbuild && \
     rm -rf \
         /root/.cache/ms-playwright \
         node_modules/@openai/codex-linux-* \
@@ -53,6 +72,7 @@ COPY main.py .
 # ubi9/nodejs-24 ships /usr/bin/node dynamically linked to libnode.so.* in
 # /usr/lib64; ubi9/python-312 does not include Node. Copy both so promptfoo can
 # start without microdnf in this stage.
+COPY --from=esbuild-builder /usr/local/bin/esbuild /usr/local/bin/esbuild
 COPY --from=promptfoo-cli /usr/bin/node /usr/bin/node
 COPY --from=promptfoo-cli /usr/lib64/libnode.so* /usr/lib64/
 COPY --from=promptfoo-cli /opt/promptfoo-cli/node_modules /opt/promptfoo-cli/node_modules
