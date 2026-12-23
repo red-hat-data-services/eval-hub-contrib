@@ -10,7 +10,7 @@
 
 ARG NODEJS_IMAGE=registry.redhat.io/ubi9/nodejs-24:9.8
 ARG GO_IMAGE=registry.redhat.io/ubi9/go-toolset:1.24@sha256:6234f572204d672a0ee0686d748fbb9b7b05679368bf0d7a4446e13970e58060
-ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.9@sha256:8af138138d662b4a48329dcc7ea681390d0dad4b8b4e91beddcf89d089b552d8
+ARG BASE_IMAGE=registry.redhat.io/ubi9/python-312:9.9@sha256:f6bfdb78d6c235b35071ce01bbbc8ee88137942ad4f6283c237b732c16c91f83
 
 # check-payload rejects the statically linked esbuild binaries shipped by npm.
 # Build esbuild as a PIE with CGO enabled so the final executable is dynamically
