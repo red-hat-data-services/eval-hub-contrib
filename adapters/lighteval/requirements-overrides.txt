@@ -7,3 +7,9 @@
 #   uv pip install -r requirements.txt --override requirements-overrides.txt
 #   pip install --no-deps -r requirements-overrides.txt     # after requirements.txt
 nltk==3.10.4
+# starlette enters the tree only via fastapi, so there is no place in
+# requirements.txt to raise it. 1.6.0 is affected by CVE-2026-155725 (DoS via the
+# multipart charset parameter); 1.11.0 ignores the top-level charset parameter.
+# 1.11.2 is the newest on the Red Hat package index and is what fastapi resolves
+# against without other pins moving.
+starlette==1.11.2

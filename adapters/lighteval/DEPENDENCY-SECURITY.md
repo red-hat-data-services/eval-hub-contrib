@@ -1,12 +1,12 @@
 # LightEval adapter: dependency security notes
 
-Scan date: 2026-10-26. Tool: `pip-audit` (PyPI/OSV advisories) on the universal lock
-(`requirements.lock`), which covers every platform: 183 package versions, including
-the Linux-only CUDA packages (`nvidia-*`, `cuda-*`, `triton`) that torch pulls into
-the x86_64 and aarch64 images. Environment markers are stripped before auditing,
-because `pip-audit` otherwise evaluates them for the machine it runs on and silently
-skips the Linux-only packages. `lighteval` 0.13.0 is a normal PyPI release and is
-audited with the rest.
+Scan date: 2026-12-29 (previous: 2026-10-26). Tool: `pip-audit` (PyPI/OSV advisories)
+on the universal lock (`requirements.lock`), which covers every platform: 187 package
+versions, including the Linux-only CUDA packages (`nvidia-*`, `cuda-*`, `triton`) that
+torch pulls into the x86_64 and aarch64 images. Environment markers are stripped before
+auditing, because `pip-audit` otherwise evaluates them for the machine it runs on and
+silently skips the Linux-only packages. `lighteval` 0.13.0 is a normal PyPI release and
+is audited with the rest.
 
 Not covered: operating-system packages in the UBI9 base image (the Trivy workflow
 covers those) and anything outside Python.
@@ -26,7 +26,19 @@ pip-audit -r /tmp/audit-in.txt --no-deps --disable-pip
 | | Vulnerable packages | Advisories |
 |---|---|---|
 | Before: `lighteval==0.13.0`, `litellm==1.84.0` | 3 (nltk, litellm, diskcache) | 44 |
-| After: `lighteval==0.13.0`, `litellm==1.102.2`, `nltk==3.10.4` | 1 (diskcache) | 1 |
+| After (2026-10-26): `lighteval==0.13.0`, `litellm==1.102.2`, `nltk==3.10.4` | 1 (diskcache) | 1 |
+| After (2026-12-29): `lighteval==0.13.0`, `litellm==1.108.35`, `nltk==3.10.4`, `starlette==1.11.2` | 6 (diskcache, filelock, transformers, opentelemetry-api, semver, soupsieve) | see below |
+
+The 2026-12-29 rescan runs with two months of new advisories published since the last
+scan, so the advisory count is not comparable to the 2026-10-26 row. `litellm` and
+`starlette` themselves audit clean: the bump to 1.108.35 fixes CVE-2026-156181 (SSRF
+via the Gemini managed agents routes) and PYSEC-2026-4066, and starlette 1.11.2 fixes
+CVE-2026-155725 (DoS via the multipart `charset` parameter). Everything still flagged
+was already flagged by the previous pins or is a newly published advisory against an
+unchanged pin: diskcache (no fix exists), filelock 4.2.4 (fixed in 4.3.0, released after
+the previous scan; two of the original three Windows-only issues are gone with 4.x),
+transformers 5.21.0 (fixed in 5.25.0), opentelemetry-api, semver and soupsieve (new
+advisories). Bumping those is deliberately out of scope for the CVE fix.
 
 "Before" is the tree a fresh resolve of the previous pins gives. A resolve that keeps
 older cached versions of transitive packages is worse, see
@@ -91,10 +103,24 @@ failed on `main`. 1.102.2 is the newest version the index has, and the one used 
 |---|---|---|---|
 | 1.84.0 (previous pin) | PYSEC-2026-4066 (proxy only, see below) | no | works (tested) |
 | 1.96.2, 1.97.0 | none | no | not tested |
-| **1.102.2 (chosen, newest on the Red Hat index)** | none (pip-audit of the lock) | no (filelock resolves to 4.2.4) | not tested; the wrapper disables the cache, so a hit cannot occur |
+| 1.102.2 (chosen 2026-10-26) | **CVE-2026-156181** (SSRF via the Gemini managed agents routes; fixed 1.108.25) | no (filelock resolves to 4.2.4) | not tested; the wrapper disables the cache, so a hit cannot occur |
 | 1.103.9 (first pin; not on the Red Hat index) | none | no | **crashes (tested); disabled by the wrapper** |
 | 1.104.7, 1.105.5 | none | **yes** | 1.105.5 crashed in a lighteval run (not isolated) |
-| 1.106.4 (latest, 2026-10-25) | none | **yes** | **crashes (tested)**; wrapper fix also works (tested) |
+| 1.106.4 | none | **yes** | **crashes (tested)**; wrapper fix also works (tested) |
+| **1.108.35 (chosen 2026-12-29, newest on the Red Hat index that keeps `caching`+`DISK`)** | none (pip-audit of the lock) | no (declares `filelock>=3.16.1,<5`) | not tested; the wrapper disables the cache, so a hit cannot occur |
+| 1.112.6–1.112.9 | none | no | **breaks lighteval's import**: the `caching` extra and `LiteLLMCacheType.DISK` are gone |
+| 1.113.0–1.115.1 (newest on the index) | none | no | **breaks lighteval's import** (same as 1.112.x) |
+
+Why 1.108.35 and not newer: lighteval 0.13.0 runs
+`litellm.cache = Cache(type=LiteLLMCacheType.DISK)` at import time
+(`lighteval/models/endpoints/litellm_model.py`). litellm 1.112.x removed the `caching`
+extra (and with it the diskcache dependency) and the `DISK` member of
+`LiteLLMCacheType`, so on those versions lighteval's import raises `AttributeError`
+and every endpoint-model evaluation fails before the adapter's wrapper can disable
+the cache. 1.108.35 is the newest release with both, is above every published fix
+line (1.108.25 for CVE-2026-156181, 1.94.3 for CVE-2026-145673, 1.88.6+ for
+PYSEC-2026-4066), and allows `filelock<5` so filelock stays on 4.x. Revisit when
+lighteval drops the disk cache from its litellm import.
 
 **PYSEC-2026-4066 (litellm 1.84.0):** any authenticated *LiteLLM proxy* user could
 redirect an outbound provider call and exfiltrate the operator's provider credentials.
@@ -137,10 +163,11 @@ so every request reaches the model and no proxy-only package is needed
 without the fix on 1.103.9). Installing `orjson` and `soundfile` also works but adds
 two dependencies and leaves the path exposed to the next missing module.
 
-### Caveat 2: litellm 1.104 and later pin filelock to the vulnerable 3.x line
+### Caveat 2: litellm 1.104–1.10x pinned filelock to the vulnerable 3.x line; 1.108.35 does not
 
-`litellm>=1.104` declares `filelock>=3.16.1,<4.0`. The advisories below are fixed only
-in filelock 4.2.1, so with 1.104 or later the resolver stays on filelock 3.32.x:
+litellm 1.104 up to (at least) 1.106.x declared `filelock>=3.16.1,<4.0`. litellm
+1.108.35 (the current pin) declares `filelock>=3.16.1,<5`, so the resolver stays on
+filelock 4.x. The historical advisories against 3.32.x:
 
 | Advisory | Fixed in | Summary |
 |---|---|---|
@@ -150,6 +177,18 @@ in filelock 4.2.1, so with 1.104 or later the resolver stays on filelock 3.32.x:
 
 Two of three are Windows-only and the adapter image is Linux; whether anything in the
 image uses `ReadWriteLock` was not checked.
+
+## starlette: choosing a version
+
+starlette enters the tree only via `fastapi`, so there is no place in
+`requirements.txt` to raise it; it is pinned in `requirements-overrides.txt` and
+compiled into the locks. CVE-2026-155725 (DoS via a malicious `charset` parameter on
+`multipart/form-data` requests — the `punycode` codec decodes a single request in
+quadratic time on the ASGI event loop) is fixed in starlette 1.11.0, which ignores the
+top-level `charset` parameter. 1.11.2 is the newest release on the Red Hat package
+index and what a resolve keeps every other pin at. The adapter does call
+`request.form()`-style endpoints only via fastapi inside lighteval/eval-hub-sdk; with
+1.11.2 that code path is closed regardless.
 
 ## Why lighteval stays on the 0.13.0 release
 
