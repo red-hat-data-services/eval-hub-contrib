@@ -953,8 +953,8 @@ sse-starlette==3.5.0 \
     #   -c /tmp/requirements-rhoai-grpcio-726553a.constraints.txt
     #   inspect-scout
     # from https://console.redhat.com/api/pypi/public-rhai/rhoai/3.6/cpu-ubi9/simple/
-starlette==1.7.0 \
-    --hash=sha256:6e81708175f4528cb1c6f966e6a4aa1cd37674c704677edc6e23a5d1b9ba19ca
+starlette==1.11.2 \
+    --hash=sha256:fa8210b0dd0660119f8e7a064c42aba15ae4acbee383b14567fbbbfe8f35eefd
     # via
     #   -c /tmp/requirements-rhoai-grpcio-726553a.constraints.txt
     #   fastapi
